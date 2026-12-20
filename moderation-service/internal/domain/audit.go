@@ -6,7 +6,7 @@ import (
 
 type Audit struct {
 	OperationID    uuid.UUID
-	SubmissionID   uuid.UUID
+	SubmissionID   int64
 	ModeratorID    uuid.UUID
 	Request        []byte
 	Hash           string

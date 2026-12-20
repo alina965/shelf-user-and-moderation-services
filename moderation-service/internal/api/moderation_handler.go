@@ -15,7 +15,7 @@ import (
 
 type ModerationService interface {
 	Queue(context.Context, string, int, string) (*domain.Queue, error)
-	Decide(context.Context, uuid.UUID, uuid.UUID, domain.Decision) (*domain.Audit, error)
+	Decide(context.Context, int64, uuid.UUID, domain.Decision) (*domain.Audit, error)
 }
 
 type ModerationHandler struct{ service ModerationService }
@@ -26,7 +26,7 @@ func NewModerationHandler(service ModerationService) *ModerationHandler {
 
 func (h *ModerationHandler) Queue(c *gin.Context) {
 	status := c.DefaultQuery("status", "pending")
-	if status != "pending" && status != "approved" && status != "rejected" {
+	if status != "pending" {
 		fail(c, 400, "INVALID_STATUS", "Некорректный статус заявки")
 		return
 	}
@@ -61,8 +61,8 @@ func (h *ModerationHandler) Queue(c *gin.Context) {
 }
 
 func (h *ModerationHandler) Decide(c *gin.Context) {
-	submission, err := uuid.Parse(c.Param("id"))
-	if err != nil || submission == uuid.Nil {
+	submission, err := strconv.ParseInt(c.Param("id"), 10, 32)
+	if err != nil || submission <= 0 {
 		fail(c, 400, "INVALID_REQUEST", "Некорректный ID заявки")
 		return
 	}

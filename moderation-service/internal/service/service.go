@@ -8,7 +8,7 @@ import (
 )
 
 type AuditRepository interface {
-	Begin(context.Context, uuid.UUID, uuid.UUID, domain.Decision) (*domain.Audit, error)
+	Begin(context.Context, int64, uuid.UUID, domain.Decision) (*domain.Audit, error)
 	Get(context.Context, uuid.UUID) (*domain.Audit, error)
 	Claim(context.Context, uuid.UUID) (*domain.Audit, error)
 	Finish(context.Context, *domain.Audit, string, int, any) error
@@ -33,7 +33,7 @@ func (s *Service) Queue(ctx context.Context, status string, limit int, cursor st
 	return s.catalog.Queue(ctx, status, limit, cursor)
 }
 
-func (s *Service) Decide(ctx context.Context, submission, moderator uuid.UUID, decision domain.Decision) (*domain.Audit, error) {
+func (s *Service) Decide(ctx context.Context, submission int64, moderator uuid.UUID, decision domain.Decision) (*domain.Audit, error) {
 	audit, err := s.repository.Begin(ctx, submission, moderator, decision)
 	if err != nil {
 		return nil, err
