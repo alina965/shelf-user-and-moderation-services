@@ -65,6 +65,7 @@ Content-Type: application/json
   "user": {
     "id": "11111111-1111-4111-8111-111111111111",
     "email": "anna@example.com",
+  "role": "user",
     "username": "Anna",
     "avatar_url": null,
     "banner_url": null,
@@ -139,6 +140,7 @@ Authorization: Bearer <access_token>
 {
   "id": "11111111-1111-4111-8111-111111111111",
   "email": "anna@example.com",
+  "role": "user",
   "username": "Anna",
   "avatar_url": null,
   "banner_url": null,
@@ -617,3 +619,5 @@ GET /ready
 ```
 
 Ошибки: `503 SERVICE_UNAVAILABLE` — PostgreSQL недоступен или истёк таймаут проверки.
+
+Собственный профиль (`GET /users/me` и `user` при входе) содержит `role`: `user` или `platform_moderator`. UI использует это для отображения функций администратора, backend отдельно проверяет доступ. Чужой профиль и introspect роль не выдают.

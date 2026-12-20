@@ -19,8 +19,8 @@ OpenAPI: [docs/openapi.yaml](docs/openapi.yaml).
 
 Прямые пути без `/api/v1`; префикс и HTTPS настраивает Gateway. Оба бизнес-метода требуют `Authorization: Bearer <user_access_token>`. Перед каждым запросом проверяются сессия через User introspect и `catalog_submissions.review` через permission-check. Простого наличия JWT недостаточно.
 
-- `GET /moderation/catalog-submissions?status=pending&limit=20&cursor=...` — очередь из Catalog. status: pending (по умолчанию), approved, rejected; limit 1–20, по умолчанию 20. Ответ `{"items":[],"next_cursor":null}`. Курсор формирует/проверяет Catalog, Moderation передаёт его без изменения. Сортировка в согласованном контракте Catalog: created_at, id по возрастанию, старые заявки первыми.
-- `POST /moderation/catalog-submissions/{id}/decision` — JSON ниже. ID — UUID. Успех 200: `{"status":"approved","result_object_id":"<uuid>","result_category_id":"<uuid>"}`. Для отказа оба result ID равны null.
+- `GET /moderation/catalog-submissions?status=pending&limit=20&cursor=...` — очередь из Catalog. status: только pending (по умолчанию); limit 1–20, по умолчанию 20. Ответ `{"items":[],"next_cursor":null}`. Курсор формирует/проверяет Moderation по списку pending Catalog. Сортировка в согласованном контракте Catalog: created_at, id по возрастанию, старые заявки первыми.
+- `POST /moderation/catalog-submissions/{id}/decision` — JSON ниже. ID заявки — положительное число Catalog. Успех 200: `{"status":"approved","result_object_id":101,"result_category_id":1}`. Для отказа оба result ID равны null.
 
 ```json
 {"action":"approve","resolved_category_name":"Фигурки"}
@@ -52,3 +52,11 @@ Worker использует lease, FOR UPDATE SKIP LOCKED и экспоненц�
 - `internal/client` — отдельные клиенты User/Catalog и общий HTTP-транспорт.
 - `internal/service` — обработка решений, идемпотентность и фоновый повтор.
 - `internal/api` — HTTP-обработчики, авторизация, ошибки и health/readiness.
+
+## Совместимость с общим Shelf
+
+В общем Shelf закреплён Catalog 42f1c386 без internal API; адаптер проверяется с origin/main 9962326. Нужно обновить gitlink CatalogService и пересобрать образ. Для доступа из Moderation настрой InternalService__ModerationServiceToken в Catalog равным CATALOG_SERVICE_TOKEN. Для создания заявок Catalog требует UserService__BaseUrl и UserService__ServiceToken; последний — отдельный catalog-секрет в INTERNAL_SERVICE_TOKENS User.
+
+Очередь Catalog содержит числовые ID и не содержит author_id. Поддерживается только pending; limit/cursor выполняет Moderation. Полный ответ Catalog ограничен 2 МиБ; для больших очередей потребуется серверная пагинация Catalog. Адаптер преобразует action=approve/reject в публичный status=approved/rejected, а публичный reason — в rejection_reason для Catalog.
+
+submission_id в журнале теперь BIGINT. Повтор init обновляет пустую старую UUID-таблицу. При наличии старых записей миграция останавливается без удаления данных: сначала требуется сопоставить UUID с реальными числовыми ID заявок. Нельзя удалять журнал с незавершёнными операциями.

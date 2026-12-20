@@ -57,9 +57,9 @@ func (r *UserRepository) CreateUser(ctx context.Context, user *domain2.User) err
 }
 
 func (r *UserRepository) GetUserById(ctx context.Context, id uuid.UUID) (*domain2.User, error) {
-	row := r.db.QueryRow(ctx, "SELECT id, username, email, password_hash, created_at FROM users WHERE id = $1", id)
+	row := r.db.QueryRow(ctx, "SELECT id, username, email, password_hash, created_at, role FROM users WHERE id = $1", id)
 	user := &domain2.User{}
-	err := row.Scan(&user.ID, &user.Username, &user.Email, &user.PasswordHash, &user.CreatedAt)
+	err := row.Scan(&user.ID, &user.Username, &user.Email, &user.PasswordHash, &user.CreatedAt, &user.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain2.ErrUserNotFound
 	} else if err != nil {
@@ -87,9 +87,9 @@ func (r *UserRepository) RegistrationConflicts(ctx context.Context, email, usern
 }
 
 func (r *UserRepository) GetUserByIdentifier(ctx context.Context, identifier string) (*domain2.User, error) {
-	row := r.db.QueryRow(ctx, "SELECT id, email, username, password_hash, created_at FROM users WHERE lower(email) = lower($1) OR lower(username) = lower($1)", identifier)
+	row := r.db.QueryRow(ctx, "SELECT id, email, username, password_hash, created_at, role FROM users WHERE lower(email) = lower($1) OR lower(username) = lower($1)", identifier)
 	user := &domain2.User{}
-	err := row.Scan(&user.ID, &user.Email, &user.Username, &user.PasswordHash, &user.CreatedAt)
+	err := row.Scan(&user.ID, &user.Email, &user.Username, &user.PasswordHash, &user.CreatedAt, &user.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain2.ErrUserNotFound
 	} else if err != nil {

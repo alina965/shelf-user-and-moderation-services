@@ -1,7 +1,7 @@
 BEGIN;
 CREATE TABLE IF NOT EXISTS catalog_review_audit (
     operation_id UUID PRIMARY KEY,
-    submission_id UUID NOT NULL,
+    submission_id BIGINT NOT NULL CHECK (submission_id BETWEEN 1 AND 2147483647),
     moderator_id UUID NOT NULL,
     request JSONB NOT NULL,
     payload_hash TEXT NOT NULL,
@@ -17,6 +17,14 @@ CREATE TABLE IF NOT EXISTS catalog_review_audit (
         OR (state = 'completed' AND result IS NOT NULL AND response_status = 200)
         OR (state = 'failed' AND result IS NOT NULL AND response_status IN (400,404,409)))
 );
+DO $$ BEGIN
+ IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='catalog_review_audit' AND column_name='submission_id' AND udt_name='uuid') THEN
+  IF EXISTS (SELECT 1 FROM catalog_review_audit) THEN
+   RAISE EXCEPTION 'Legacy UUID submission IDs require an explicit mapping to Catalog numeric IDs; data was not changed';
+  END IF;
+  ALTER TABLE catalog_review_audit ALTER COLUMN submission_id TYPE BIGINT USING NULL::bigint;
+ END IF;
+END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS catalog_review_active_submission_unique
     ON catalog_review_audit(submission_id) WHERE state <> 'failed';
 CREATE INDEX IF NOT EXISTS catalog_review_retry_idx

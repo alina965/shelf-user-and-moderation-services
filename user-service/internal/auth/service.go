@@ -250,6 +250,7 @@ func (s *Service) Login(ctx context.Context, identifier, password string) (*doma
 		RefreshToken: tokens.RefreshToken,
 		ExpiresIn:    int64(time.Until(tokens.ExpiresAt).Seconds()),
 		User: domain2.UserResponse{
+			Role:         user.Role,
 			ID:           user.ID,
 			Email:        user.Email,
 			Username:     user.Username,
@@ -331,6 +332,7 @@ func (s *Service) GetMe(ctx context.Context, userID uuid.UUID) (*domain2.UserRes
 	}
 
 	return &domain2.UserResponse{
+		Role:         user.Role,
 		ID:           user.ID,
 		Email:        user.Email,
 		Username:     user.Username,

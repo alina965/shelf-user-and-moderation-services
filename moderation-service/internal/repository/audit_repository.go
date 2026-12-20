@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/alina965/moderation-service/internal/domain"
@@ -26,7 +27,7 @@ func scanAudit(row pgx.Row) (*domain.Audit, error) {
 	return a, err
 }
 
-func (s *AuditRepository) Begin(ctx context.Context, submission, moderator uuid.UUID, decision domain.Decision) (*domain.Audit, error) {
+func (s *AuditRepository) Begin(ctx context.Context, submission int64, moderator uuid.UUID, decision domain.Decision) (*domain.Audit, error) {
 	request, err := json.Marshal(decision)
 	if err != nil {
 		return nil, err
@@ -38,7 +39,7 @@ func (s *AuditRepository) Begin(ctx context.Context, submission, moderator uuid.
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, submission.String()); err != nil {
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, strconv.FormatInt(submission, 10)); err != nil {
 		return nil, err
 	}
 	a, err := scanAudit(tx.QueryRow(ctx, `SELECT `+auditColumns+` FROM catalog_review_audit
