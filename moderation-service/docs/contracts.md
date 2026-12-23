@@ -1,42 +1,168 @@
-# Контракт интеграции с Catalog
+# Moderation Service: контракт API
 
-Все внутренние запросы передают `Authorization: Bearer <CATALOG_SERVICE_TOKEN>`; тело POST — application/json. UUID — строки; даты ISO 8601 UTC. Catalog не доверяет заголовкам авторства от внешнего Gateway и разрешает методы только доверенному Moderation.
+Прямой адрес для локального запуска: `http://localhost:8081`. Через Gateway к путям добавляется `/api/v1`.
 
-## GET /internal/catalog/submissions
+## Общие правила для фронта
 
-Параметры: status=pending|approved|rejected, limit=1..20, cursor?. Сортировка created_at ASC, id ASC. Курсор связан со status и содержит последнюю позицию; без cursor — первая страница. Изображения pending-заявок выдаются администратору временными ссылками.
-
-Ответ 200:
-```json
-{"items":[{"id":"11111111-1111-4111-8111-111111111111","author_id":"22222222-2222-4222-8222-222222222222","title":"Книга","description":null,"category_id":null,"proposed_category_name":"Книги","image_url":null,"status":"pending","created_at":"2026-12-07T10:00:00Z"}],"next_cursor":null}
-```
-
-Некорректный курсор: 400 INVALID_CURSOR. Пустой список — items:[], а не null.
-
-## POST /internal/catalog/submissions/{submission_id}/decision
+- Оба метода требуют `Authorization: Bearer <access_token>` пользователя с правом `catalog_submissions.review` (роль `platform_moderator`). Сессия и право проверяются через User при каждом запросе.
+- Тело POST — JSON, заголовок `Content-Type: application/json`.
+- ID заявки, объекта и категории — положительные числа от 1 до 2147483647. UUID используется для `operation_id`.
+- Каждый ответ содержит `X-Request-ID` и `Cache-Control: no-store`. Прикладные ошибки имеют формат:
 
 ```json
-{"operation_id":"33333333-3333-4333-8333-333333333333","moderator_id":"44444444-4444-4444-8444-444444444444","action":"approve","resolved_category_name":"Книги"}
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Недостаточно прав"
+  },
+  "request_id": "req_example"
+}
 ```
 
-Другие варианты: action=reject с непустым reason; при approve существующий resolved_category_id вместо нового имени или оба поля отсутствуют. Идентификатор администратора берётся Moderation из проверенной сессии User; в публичном теле его задать нельзя.
+Общие ошибки: `401 UNAUTHORIZED` — отсутствующая/невалидная сессия; `401 SESSION_REVOKED`, `401 SESSION_EXPIRED`; `403 FORBIDDEN` — нет административного права; `503 SERVICE_UNAVAILABLE` — обязательная проверка или зависимость недоступна; `500 INTERNAL_ERROR` — непредвиденная внутренняя ошибка.
 
-Ответ 200:
+## GET /moderation/catalog-submissions
+
+Получить очередь ожидающих заявок.
+
+```http
+GET /moderation/catalog-submissions?status=pending&limit=20
+Authorization: Bearer <access_token>
+```
+
+Параметры:
+
+- `status` — необязательный, сейчас поддерживается только `pending`, это же значение по умолчанию.
+- `limit` — необязательный, от 1 до 20, по умолчанию 20.
+- `cursor` — необязательный курсор из `next_cursor` предыдущего ответа, до 4096 символов. Для первой страницы не передаётся.
+
+Успех: `200`.
+
 ```json
-{"operation_id":"33333333-3333-4333-8333-333333333333","submission_id":"11111111-1111-4111-8111-111111111111","status":"approved","result_object_id":"55555555-5555-4555-8555-555555555555","result_category_id":"66666666-6666-4666-8666-666666666666"}
+{
+  "items": [
+    {
+      "id": 42,
+      "title": "Название книги",
+      "description": null,
+      "category_id": 1,
+      "proposed_category_name": null,
+      "image_url": null,
+      "status": "pending",
+      "created_at": "2026-12-07T10:00:00Z"
+    }
+  ],
+  "next_cursor": null
+}
 ```
 
-Для отказа status=rejected, оба result ID = null. Причина сохраняется в Catalog и видна автору в его заявках. Новый раздел создаётся вместе с первым объектом; supports_status=false, allowed_statuses=[]. Одинаковые operation_id и payload возвращают исходный результат, другой payload с тем же operation_id даёт 409 DECISION_CONFLICT. Разные операции не могут окончательно решить одну заявку дважды. Название само по себе не доказывает дубликат объекта.
+`category_id` — предложенный существующий раздел; `proposed_category_name` — предложенное имя нового раздела. Описание и изображение могут быть `null`. Пустая очередь: `{"items":[],"next_cursor":null}`. Поля `author_id` в ответе нет.
 
-В Catalog одной транзакцией фиксируются операция, итог заявки, объект и при необходимости раздел. Результат нельзя выдавать до commit. Операции не удаляются, пока Moderation может их восстанавливать; неполный/неопределённый результат не выдаётся за успешный.
+Сортировка — старые заявки первыми: `created_at`, затем `id` по возрастанию. Пока Catalog возвращает полный список pending, пагинацию выполняет Moderation.
 
-Окончательные бизнес-ошибки: 400 INVALID_REQUEST / INVALID_CATEGORY, 404 SUBMISSION_NOT_FOUND, 409 DECISION_CONFLICT / ALREADY_REVIEWED. Адаптер хранит их в журнале. Сетевые сбои, неизвестные ошибки, 401/403 служебной авторизации и 5xx оставляют операцию pending для повтора/исправления конфигурации.
+Если `next_cursor` не равен `null`, следующая страница запрашивается так:
 
-## GET /internal/catalog/decision-operations/{operation_id}
+```http
+GET /moderation/catalog-submissions?status=pending&limit=20&cursor=<next_cursor>
+Authorization: Bearer <access_token>
+```
 
-Ответ 200 — тот же полный результат с operation_id и submission_id. Ещё не зафиксированная или отсутствующая операция: **404 OPERATION_NOT_FOUND**. Другие ответы/неправильный JSON не считаются доказательством отсутствия операции. При гонке повторного POST Catalog всё равно обязан вернуть один сохранённый результат.
+Передавай курсор без изменения через query-параметр HTTP-клиента. Добавляй полученные `items` к списку. При `next_cursor: null` подгрузка закончена. После обновления очереди начинай без курсора. Удаление рассмотренных заявок между страницами допустимо; курсор не фиксирует снимок всей очереди.
 
-При восстановлении Moderator не генерирует новый operation_id. Формат ошибки:
+Ошибки: общие ошибки; `400 INVALID_STATUS`, `400 INVALID_LIMIT`, `400 INVALID_CURSOR`. Сбой получения очереди Catalog возвращает `503 SERVICE_UNAVAILABLE`.
+
+## POST /moderation/catalog-submissions/{id}/decision
+
+Одобрить или отклонить заявку. В примерах `42` — числовой ID из очереди.
+
+Одобрение с предложенной в заявке категорией:
+
+```http
+POST /moderation/catalog-submissions/42/decision
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{"action":"approve"}
+```
+
+Для выбора существующей категории тело:
+
 ```json
-{"error":{"code":"OPERATION_NOT_FOUND","message":"Операция не найдена"},"request_id":"req_example"}
+{"action":"approve","resolved_category_id":1}
 ```
+
+Для создания новой категории тело:
+
+```json
+{"action":"approve","resolved_category_name":"Книги"}
+```
+
+Успех одобрения: `200`.
+
+```json
+{
+  "status": "approved",
+  "result_object_id": 101,
+  "result_category_id": 1
+}
+```
+
+Отклонение с обязательной причиной:
+
+```http
+POST /moderation/catalog-submissions/42/decision
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{"action":"reject","reason":"Объект уже есть в каталоге"}
+```
+
+Успех отклонения: `200`.
+
+```json
+{
+  "status": "rejected",
+  "result_object_id": null,
+  "result_category_id": null
+}
+```
+
+Правила тела:
+
+- `action` — обязательное точное значение `approve` или `reject`.
+- Для `reject` обязательна непустая после trim `reason`, максимум 1000 Unicode-символов. Поля уточнения категории запрещены.
+- Для `approve` причина отказа не передаётся. Можно указать `resolved_category_id` или `resolved_category_name`, либо не уточнять категорию. Нельзя одновременно указывать ID и непустое имя.
+- Имя категории обрезается по краям; максимум 100 Unicode-символов. Пустое имя не задаёт новую категорию. NUL в причине и имени запрещён.
+- Неизвестные поля запрещены; тело — один JSON-объект до 1 МиБ. ID администратора и `operation_id` фронт не передаёт.
+
+Если операция сохранена, но подтверждение от Catalog ещё не получено, ответ — `202`, заголовок `Retry-After: 3`:
+
+```json
+{
+  "operation_id": "33333333-3333-4333-8333-333333333333",
+  "status": "processing"
+}
+```
+
+`202` означает обработку, а не успешную публикацию. Через 3 секунды повтори тот же POST с тем же ID, телом и действующим токеном. Сервер использует сохранённый `operation_id`; worker продолжит обработку после временного сбоя или перезапуска. Показывай завершение только после `200`. Отдельного внешнего эндпоинта опроса операций нет.
+
+`Idempotency-Key` для этого метода не нужен. Повтор одинакового нормализованного решения возвращает сохранённый результат; несовместимое решение для активной/завершённой заявки — `409 DECISION_CONFLICT`. Если Catalog окончательно отклонил некорректный ввод, исправленный payload может создать новую операцию; прежний payload сохраняет прежнюю ошибку.
+
+Ошибки: общие ошибки; `400 INVALID_REQUEST` — некорректный ID или отказ Catalog по вводу; `400 INVALID_JSON` — некорректный JSON, неизвестные поля или превышенный размер; `400 INVALID_DECISION` — нарушены правила решения; `400 INVALID_CATEGORY`; `404 SUBMISSION_NOT_FOUND`; `409 DECISION_CONFLICT`, `409 ALREADY_REVIEWED`.
+
+## Служебные проверки состояния
+
+- `GET /health` → `200 {"status":"ok"}` — процесс отвечает.
+- `GET /ready` → `200 {"status":"ready"}` — PostgreSQL отвечает; иначе `503 SERVICE_UNAVAILABLE`.
+
+Пользовательская авторизация не требуется. Эти методы используются для развёртывания и мониторинга.
+
+## Внутреннее взаимодействие с Catalog
+
+Фронтенд вызывает публичные методы Moderation выше. Moderation обращается к Catalog со служебным секретом:
+
+- `GET /internal/catalog/submissions` — получить все pending-заявки.
+- `POST /internal/catalog/submissions/{id:int}/decision` — применить решение с числовым ID заявки и серверным `operation_id`.
+- `GET /internal/catalog/decision-operations/{operation_id:guid}` — восстановить результат операции.
+
+Внутри Catalog используются `action=approve/reject`, `rejection_reason` и числовые result ID. Moderation преобразует их в публичные ответы, показанные выше. Подробный актуальный формат и требования к версии Catalog: [catalog-contract.md](catalog-contract.md). Машиночитаемое описание API Moderation: [openapi.yaml](openapi.yaml).
