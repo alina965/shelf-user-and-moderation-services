@@ -82,12 +82,19 @@ type UserSearchRow struct {
 	SortName string
 }
 
+type ProfileRelationship struct {
+	IsFriend    bool `json:"is_friend"`
+	BlockedByMe bool `json:"blocked_by_me"`
+	BlockedMe   bool `json:"blocked_me"`
+}
+
 type PublicProfile struct {
 	UserPreview
-	BannerURL    *string `json:"banner_url"`
-	IsPrivate    bool    `json:"is_private"`
-	Description  *string `json:"description,omitempty"`
-	FriendsCount *int    `json:"friends_count,omitempty"`
+	BannerURL    *string              `json:"banner_url"`
+	IsPrivate    bool                 `json:"is_private"`
+	Description  *string              `json:"description,omitempty"`
+	FriendsCount *int                 `json:"friends_count,omitempty"`
+	Relationship *ProfileRelationship `json:"relationship,omitempty"`
 }
 
 type ProfileData struct {
@@ -97,5 +104,7 @@ type ProfileData struct {
 	Privacy      ProfilePrivacy
 	IsFriend     bool
 	IsBlocked    bool
+	BlockedByMe  bool
+	BlockedMe    bool
 	FriendsCount int
 }

@@ -205,7 +205,12 @@ Authorization: Bearer <access_token>
   "banner_url": null,
   "is_private": false,
   "description": "Люблю книги и кино",
-  "friends_count": 0
+  "friends_count": 0,
+  "relationship": {
+    "is_friend": false,
+    "blocked_by_me": false,
+    "blocked_me": false
+  }
 }
 ```
 
@@ -217,11 +222,26 @@ Authorization: Bearer <access_token>
   "username": "Anna",
   "avatar_url": null,
   "banner_url": null,
-  "is_private": true
+  "is_private": true,
+  "relationship": {
+    "is_friend": false,
+    "blocked_by_me": false,
+    "blocked_me": false
+  }
 }
 ```
 
 Ошибки: `404 PROFILE_NOT_FOUND` (включая некорректный/нулевой UUID), `503 SERVICE_UNAVAILABLE`; при переданном токене — ошибки сессии.
+
+При переданном действующем токене `relationship` присутствует всегда, в том числе при `is_private:true`:
+
+- `is_friend` — сохранена взаимная дружба с владельцем профиля.
+- `blocked_by_me` — текущий зритель заблокировал владельца профиля.
+- `blocked_me` — владелец профиля заблокировал текущего зрителя.
+
+Значения вычисляются относительно пользователя из токена; `viewer_id` с фронта не принимается. Блокировка не удаляет дружбу, поэтому `is_friend` может быть `true` вместе с любым флагом блокировки. При любой блокировке доступ уровня `friends` приостанавливается; публичные данные остаются доступны. При просмотре своего профиля через этот метод все три флага — `false`.
+
+В гостевом запросе без Authorization поле `relationship` полностью отсутствует. `/users/me` использует отдельный DTO; в нём relationship нет.
 
 ## POST /users/{id}/friend-requests
 

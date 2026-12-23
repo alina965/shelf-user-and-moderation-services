@@ -156,19 +156,20 @@ func getProfile(ctx context.Context, db interface {
 		p.profile_visibility, p.description_visibility, p.friends_visibility, p.communities_visibility,
 		EXISTS (SELECT 1 FROM friendships WHERE first_user_id = LEAST($1::uuid, $2::uuid)
 			AND second_user_id = GREATEST($1::uuid, $2::uuid)),
-		EXISTS (SELECT 1 FROM user_blocks WHERE (blocker_id = $1 AND blocked_id = $2)
-			OR (blocker_id = $2 AND blocked_id = $1)),
+		EXISTS (SELECT 1 FROM user_blocks WHERE blocker_id = $2 AND blocked_id = $1),
+		EXISTS (SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2),
 		(SELECT count(*) FROM friendships WHERE first_user_id = $1 OR second_user_id = $1)
 		FROM users u LEFT JOIN profile_privacy p ON p.user_id = u.id WHERE u.id = $1`, ownerID, viewerID).Scan(
 		&profile.ID, &profile.Username, &profile.Description,
 		&profile.Privacy.ProfileVisibility, &profile.Privacy.DescriptionVisibility,
 		&profile.Privacy.FriendsVisibility, &profile.Privacy.CommunitiesVisibility,
-		&profile.IsFriend, &profile.IsBlocked, &profile.FriendsCount)
+		&profile.IsFriend, &profile.BlockedByMe, &profile.BlockedMe, &profile.FriendsCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain2.ErrProfileNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", domain2.ErrAccessCheckUnavailable, err)
 	}
+	profile.IsBlocked = profile.BlockedByMe || profile.BlockedMe
 	return profile, nil
 }
