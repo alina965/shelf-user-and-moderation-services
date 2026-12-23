@@ -39,18 +39,11 @@ func (c *CatalogClient) Queue(ctx context.Context, status string, limit int, cur
 			return nil, &domain.RemoteError{Status: 400, APIError: domain.APIError{Code: "INVALID_CURSOR"}}
 		}
 	}
-	var result domain.Queue
-	if err := c.Call(ctx, "GET", "/internal/catalog/submissions", nil, &result); err != nil {
+	result, err := c.pendingSubmissions(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if result.Items == nil {
-		return nil, errors.New("invalid catalog queue")
-	}
-	for _, item := range result.Items {
-		if item.ID <= 0 || item.ID > 2147483647 || item.Title == "" || item.Status != status || item.CreatedAt.IsZero() {
-			return nil, errors.New("invalid catalog submission")
-		}
-	}
+
 	sort.Slice(result.Items, func(i, j int) bool {
 		a, b := result.Items[i], result.Items[j]
 		if a.CreatedAt.Equal(b.CreatedAt) {
@@ -73,7 +66,7 @@ func (c *CatalogClient) Queue(ctx context.Context, status string, limit int, cur
 		items = items[:limit]
 	}
 	result.Items = items
-	return &result, nil
+	return result, nil
 }
 func (c *CatalogClient) Resolve(ctx context.Context, a *domain.Audit) (*domain.Result, error) {
 	var response struct {
@@ -132,4 +125,33 @@ func (c *CatalogClient) Resolve(ctx context.Context, a *domain.Audit) (*domain.R
 		return nil, errors.New("invalid rejection result")
 	}
 	return &response.Result, nil
+}
+
+func (c *CatalogClient) pendingSubmissions(ctx context.Context) (*domain.Queue, error) {
+	var result domain.Queue
+	if err := c.Call(ctx, "GET", "/internal/catalog/submissions", nil, &result); err != nil {
+		return nil, err
+	}
+	if result.Items == nil {
+		return nil, errors.New("invalid catalog queue")
+	}
+	for _, item := range result.Items {
+		if item.ID <= 0 || item.ID > 2147483647 || item.Title == "" || item.Status != "pending" || item.CreatedAt.IsZero() {
+			return nil, errors.New("invalid catalog submission")
+		}
+	}
+	return &result, nil
+}
+
+func (c *CatalogClient) GetSubmission(ctx context.Context, id int64) (*domain.Submission, error) {
+	queue, err := c.pendingSubmissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range queue.Items {
+		if item.ID == id {
+			return &item, nil
+		}
+	}
+	return nil, domain.ErrSubmissionNotFound
 }

@@ -16,6 +16,7 @@ type AuditRepository interface {
 }
 
 type CatalogClient interface {
+	GetSubmission(context.Context, int64) (*domain.Submission, error)
 	Queue(context.Context, string, int, string) (*domain.Queue, error)
 	Resolve(context.Context, *domain.Audit) (*domain.Result, error)
 }
@@ -31,6 +32,10 @@ func NewService(repository AuditRepository, catalog CatalogClient) *Service {
 
 func (s *Service) Queue(ctx context.Context, status string, limit int, cursor string) (*domain.Queue, error) {
 	return s.catalog.Queue(ctx, status, limit, cursor)
+}
+
+func (s *Service) GetSubmission(ctx context.Context, id int64) (*domain.Submission, error) {
+	return s.catalog.GetSubmission(ctx, id)
 }
 
 func (s *Service) Decide(ctx context.Context, submission int64, moderator uuid.UUID, decision domain.Decision) (*domain.Audit, error) {

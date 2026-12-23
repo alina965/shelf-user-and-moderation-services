@@ -51,6 +51,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	router.GET("/ready", health.Ready)
 	group := router.Group("/moderation", api.AuthMiddleware(user))
 	group.GET("/catalog-submissions", handler.Queue)
+	group.GET("/catalog-submissions/:id", handler.GetSubmission)
 	group.POST("/catalog-submissions/:id/decision", handler.Decide)
 	server := &http.Server{Addr: cfg.Addr, Handler: router, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 25 * time.Second, IdleTimeout: 60 * time.Second}
 	return &App{db: db, server: server, service: moderationService}, nil

@@ -5,6 +5,7 @@ import (
 )
 
 var ErrConflict = errors.New("incompatible decision")
+var ErrSubmissionNotFound = errors.New("pending submission not found")
 
 type APIError struct {
 	Code    string `json:"code"`
