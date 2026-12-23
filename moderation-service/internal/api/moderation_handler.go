@@ -14,6 +14,7 @@ import (
 )
 
 type ModerationService interface {
+	GetSubmission(context.Context, int64) (*domain.Submission, error)
 	Queue(context.Context, string, int, string) (*domain.Queue, error)
 	Decide(context.Context, int64, uuid.UUID, domain.Decision) (*domain.Audit, error)
 }
@@ -22,6 +23,24 @@ type ModerationHandler struct{ service ModerationService }
 
 func NewModerationHandler(service ModerationService) *ModerationHandler {
 	return &ModerationHandler{service: service}
+}
+
+func (h *ModerationHandler) GetSubmission(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 32)
+	if err != nil || id <= 0 {
+		fail(c, 400, "INVALID_REQUEST", "Некорректный ID заявки")
+		return
+	}
+	submission, err := h.service.GetSubmission(c.Request.Context(), id)
+	if errors.Is(err, domain.ErrSubmissionNotFound) {
+		fail(c, 404, "SUBMISSION_NOT_FOUND", "Ожидающая заявка не найдена")
+		return
+	}
+	if err != nil {
+		unavailable(c)
+		return
+	}
+	c.JSON(200, submission)
 }
 
 func (h *ModerationHandler) Queue(c *gin.Context) {

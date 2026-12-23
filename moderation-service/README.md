@@ -17,9 +17,10 @@ OpenAPI: [docs/openapi.yaml](docs/openapi.yaml).
 
 ## API
 
-Прямые пути без `/api/v1`; префикс и HTTPS настраивает Gateway. Оба бизнес-метода требуют `Authorization: Bearer <user_access_token>`. Перед каждым запросом проверяются сессия через User introspect и `catalog_submissions.review` через permission-check. Простого наличия JWT недостаточно.
+Прямые пути без `/api/v1`; префикс и HTTPS настраивает Gateway. Все бизнес-методы требуют `Authorization: Bearer <user_access_token>`. Перед каждым запросом проверяются сессия через User introspect и `catalog_submissions.review` через permission-check. Простого наличия JWT недостаточно.
 
 - `GET /moderation/catalog-submissions?status=pending&limit=20&cursor=...` — очередь из Catalog. status: только pending (по умолчанию); limit 1–20, по умолчанию 20. Ответ `{"items":[],"next_cursor":null}`. Курсор формирует/проверяет Moderation по списку pending Catalog. Сортировка в согласованном контракте Catalog: created_at, id по возрастанию, старые заявки первыми.
+- `GET /moderation/catalog-submissions/{id}` — одна pending-заявка по числовому ID. Поиск по полному списку Catalog; отсутствие или уже рассмотренная заявка — `404 SUBMISSION_NOT_FOUND`.
 - `POST /moderation/catalog-submissions/{id}/decision` — JSON ниже. ID заявки — положительное число Catalog. Успех 200: `{"status":"approved","result_object_id":101,"result_category_id":1}`. Для отказа оба result ID равны null.
 
 ```json

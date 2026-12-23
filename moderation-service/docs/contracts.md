@@ -4,7 +4,7 @@
 
 ## Общие правила для фронта
 
-- Оба метода требуют `Authorization: Bearer <access_token>` пользователя с правом `catalog_submissions.review` (роль `platform_moderator`). Сессия и право проверяются через User при каждом запросе.
+- Все три метода требуют `Authorization: Bearer <access_token>` пользователя с правом `catalog_submissions.review` (роль `platform_moderator`). Сессия и право проверяются через User при каждом запросе.
 - Тело POST — JSON, заголовок `Content-Type: application/json`.
 - ID заявки, объекта и категории — положительные числа от 1 до 2147483647. UUID используется для `operation_id`.
 - Каждый ответ содержит `X-Request-ID` и `Cache-Control: no-store`. Прикладные ошибки имеют формат:
@@ -70,6 +70,36 @@ Authorization: Bearer <access_token>
 Передавай курсор без изменения через query-параметр HTTP-клиента. Добавляй полученные `items` к списку. При `next_cursor: null` подгрузка закончена. После обновления очереди начинай без курсора. Удаление рассмотренных заявок между страницами допустимо; курсор не фиксирует снимок всей очереди.
 
 Ошибки: общие ошибки; `400 INVALID_STATUS`, `400 INVALID_LIMIT`, `400 INVALID_CURSOR`. Сбой получения очереди Catalog возвращает `503 SERVICE_UNAVAILABLE`.
+
+## GET /moderation/catalog-submissions/{id}
+
+Получить одну ожидающую заявку по числовому ID из очереди. Доступен только администратору.
+
+```http
+GET /moderation/catalog-submissions/42
+Authorization: Bearer <access_token>
+```
+
+Успех: `200`, объект заявки без обёртки `items`:
+
+```json
+{
+  "id": 42,
+  "title": "Название книги",
+  "description": null,
+  "category_id": 1,
+  "proposed_category_name": null,
+  "image_url": null,
+  "status": "pending",
+  "created_at": "2026-12-07T10:00:00Z"
+}
+```
+
+`id` — целое число от 1 до 2147483647. Метод ищет в полном списке pending Catalog, поэтому заявку можно получить и за пределами первых 20 записей. Отдельного внутреннего метода получения заявки по ID в текущем Catalog нет.
+
+Ошибки: общие ошибки; `400 INVALID_REQUEST` — некорректный ID; `404 SUBMISSION_NOT_FOUND` — заявки нет в очереди, в том числе если она уже одобрена/отклонена. При недоступном или некорректном ответе Catalog возвращается `503 SERVICE_UNAVAILABLE`, а не `404`.
+
+После решения обнови очередь. Для просмотра истории рассмотренных заявок потребуется соответствующий API Catalog.
 
 ## POST /moderation/catalog-submissions/{id}/decision
 
