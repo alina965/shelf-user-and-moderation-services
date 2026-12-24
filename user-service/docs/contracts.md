@@ -209,7 +209,9 @@ Authorization: Bearer <access_token>
   "relationship": {
     "is_friend": false,
     "blocked_by_me": false,
-    "blocked_me": false
+    "blocked_me": false,
+    "friend_request_id": null,
+    "friend_request_direction": null
   }
 }
 ```
@@ -226,7 +228,9 @@ Authorization: Bearer <access_token>
   "relationship": {
     "is_friend": false,
     "blocked_by_me": false,
-    "blocked_me": false
+    "blocked_me": false,
+    "friend_request_id": null,
+    "friend_request_direction": null
   }
 }
 ```
@@ -242,6 +246,27 @@ Authorization: Bearer <access_token>
 Значения вычисляются относительно пользователя из токена; `viewer_id` с фронта не принимается. Блокировка не удаляет дружбу, поэтому `is_friend` может быть `true` вместе с любым флагом блокировки. При любой блокировке доступ уровня `friends` приостанавливается; публичные данные остаются доступны. При просмотре своего профиля через этот метод все три флага — `false`.
 
 В гостевом запросе без Authorization поле `relationship` полностью отсутствует. `/users/me` использует отдельный DTO; в нём relationship нет.
+
+В `relationship` также всегда присутствуют:
+
+- `friend_request_id` — UUID ожидающей (`pending`) заявки между текущим зрителем и владельцем профиля, либо `null`.
+- `friend_request_direction` — `outgoing`, если зритель отправил заявку владельцу профиля; `incoming`, если владелец профиля отправил заявку зрителю; иначе `null`.
+
+Например, зритель уже отправил заявку этому пользователю:
+
+```json
+{
+  "is_friend": false,
+  "blocked_by_me": false,
+  "blocked_me": false,
+  "friend_request_id": "33333333-3333-4333-8333-333333333333",
+  "friend_request_direction": "outgoing"
+}
+```
+
+Это пример содержимого поля `relationship`. При просмотре обратного профиля другой стороной та же заявка будет `incoming`, ID останется прежним. Заявки других пользователей не раскрываются.
+
+После принятия, отказа, отмены или отмены заявки блокировкой оба поля — `null`. При просмотре себя оба поля также `null`. Сведения о собственной паре доступны даже при закрытом профиле; для гостя весь `relationship` отсутствует.
 
 ## POST /users/{id}/friend-requests
 

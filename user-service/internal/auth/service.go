@@ -81,9 +81,11 @@ func (s *Service) GetProfile(ctx context.Context, ownerID, viewerID uuid.UUID) (
 	}
 	if viewerID != uuid.Nil {
 		response.Relationship = &domain2.ProfileRelationship{
-			IsFriend:    profile.IsFriend,
-			BlockedByMe: profile.BlockedByMe,
-			BlockedMe:   profile.BlockedMe,
+			IsFriend:               profile.IsFriend,
+			BlockedByMe:            profile.BlockedByMe,
+			BlockedMe:              profile.BlockedMe,
+			FriendRequestID:        profile.FriendRequestID,
+			FriendRequestDirection: profile.FriendRequestDirection,
 		}
 	}
 	if response.IsPrivate {

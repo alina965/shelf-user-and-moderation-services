@@ -441,6 +441,8 @@ paths:
                       is_friend: false
                       blocked_by_me: false
                       blocked_me: false
+                      friend_request_id: null
+                      friend_request_direction: null
                 alternative:
                   value:
                     id: 11111111-1111-4111-8111-111111111111
@@ -452,6 +454,8 @@ paths:
                       is_friend: false
                       blocked_by_me: false
                       blocked_me: false
+                      friend_request_id: null
+                      friend_request_direction: null
                 guest:
                   summary: 'Гость: relationship отсутствует'
                   value:
@@ -473,6 +477,40 @@ paths:
                       is_friend: true
                       blocked_by_me: false
                       blocked_me: true
+                      friend_request_id: null
+                      friend_request_direction: null
+                incomingFriendRequest:
+                  summary: Владелец профиля отправил заявку текущему зрителю
+                  value:
+                    id: 11111111-1111-4111-8111-111111111111
+                    username: Anna
+                    avatar_url: null
+                    banner_url: null
+                    is_private: false
+                    description: Люблю книги и кино
+                    friends_count: 0
+                    relationship:
+                      is_friend: false
+                      blocked_by_me: false
+                      blocked_me: false
+                      friend_request_id: 33333333-3333-4333-8333-333333333333
+                      friend_request_direction: incoming
+                outgoingFriendRequest:
+                  summary: Текущий зритель отправил заявку владельцу профиля
+                  value:
+                    id: 11111111-1111-4111-8111-111111111111
+                    username: Anna
+                    avatar_url: null
+                    banner_url: null
+                    is_private: false
+                    description: Люблю книги и кино
+                    friends_count: 0
+                    relationship:
+                      is_friend: false
+                      blocked_by_me: false
+                      blocked_me: false
+                      friend_request_id: 33333333-3333-4333-8333-333333333333
+                      friend_request_direction: outgoing
         '401':
           $ref: '#/components/responses/NoStoreUserSessionError'
         '404':
@@ -2220,6 +2258,8 @@ components:
       - is_friend
       - blocked_by_me
       - blocked_me
+      - friend_request_id
+      - friend_request_direction
       properties:
         is_friend:
           type: boolean
@@ -2230,7 +2270,23 @@ components:
         blocked_me:
           type: boolean
           description: Владелец профиля заблокировал текущего зрителя.
+        friend_request_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID только ожидающей заявки между зрителем и владельцем профиля; null, если её нет.
+        friend_request_direction:
+          type: string
+          nullable: true
+          enum:
+          - incoming
+          - outgoing
+          - null
+          description: 'Относительно текущего зрителя: incoming — владелец профиля отправил ему заявку; outgoing
+            — зритель отправил заявку владельцу профиля. Без pending-заявки null.'
       additionalProperties: false
+      description: Состояние отношений авторизованного зрителя с владельцем профиля. Пара friend_request_id/friend_request_direction
+        заполнена только для pending-заявки; иначе оба поля null.
   examples:
     INVALID_JSON:
       value:
