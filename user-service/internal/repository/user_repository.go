@@ -158,12 +158,20 @@ func getProfile(ctx context.Context, db interface {
 			AND second_user_id = GREATEST($1::uuid, $2::uuid)),
 		EXISTS (SELECT 1 FROM user_blocks WHERE blocker_id = $2 AND blocked_id = $1),
 		EXISTS (SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2),
-		(SELECT count(*) FROM friendships WHERE first_user_id = $1 OR second_user_id = $1)
-		FROM users u LEFT JOIN profile_privacy p ON p.user_id = u.id WHERE u.id = $1`, ownerID, viewerID).Scan(
+		(SELECT count(*) FROM friendships WHERE first_user_id = $1 OR second_user_id = $1),
+		pending.id, pending.direction
+		FROM users u LEFT JOIN profile_privacy p ON p.user_id = u.id
+		LEFT JOIN LATERAL (
+			SELECT fr.id, CASE WHEN fr.sender_id = $2 THEN 'outgoing' ELSE 'incoming' END AS direction
+			FROM friend_requests fr WHERE fr.status = 'pending'
+			AND LEAST(fr.sender_id, fr.recipient_id) = LEAST($1::uuid, $2::uuid)
+			AND GREATEST(fr.sender_id, fr.recipient_id) = GREATEST($1::uuid, $2::uuid)
+		) pending ON true WHERE u.id = $1`, ownerID, viewerID).Scan(
 		&profile.ID, &profile.Username, &profile.Description,
 		&profile.Privacy.ProfileVisibility, &profile.Privacy.DescriptionVisibility,
 		&profile.Privacy.FriendsVisibility, &profile.Privacy.CommunitiesVisibility,
-		&profile.IsFriend, &profile.BlockedByMe, &profile.BlockedMe, &profile.FriendsCount)
+		&profile.IsFriend, &profile.BlockedByMe, &profile.BlockedMe, &profile.FriendsCount,
+		&profile.FriendRequestID, &profile.FriendRequestDirection)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain2.ErrProfileNotFound
 	}

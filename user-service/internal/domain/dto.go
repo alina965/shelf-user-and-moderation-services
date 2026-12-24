@@ -83,9 +83,11 @@ type UserSearchRow struct {
 }
 
 type ProfileRelationship struct {
-	IsFriend    bool `json:"is_friend"`
-	BlockedByMe bool `json:"blocked_by_me"`
-	BlockedMe   bool `json:"blocked_me"`
+	IsFriend               bool       `json:"is_friend"`
+	BlockedByMe            bool       `json:"blocked_by_me"`
+	BlockedMe              bool       `json:"blocked_me"`
+	FriendRequestID        *uuid.UUID `json:"friend_request_id"`
+	FriendRequestDirection *string    `json:"friend_request_direction"`
 }
 
 type PublicProfile struct {
@@ -98,13 +100,15 @@ type PublicProfile struct {
 }
 
 type ProfileData struct {
-	ID           uuid.UUID
-	Username     string
-	Description  *string
-	Privacy      ProfilePrivacy
-	IsFriend     bool
-	IsBlocked    bool
-	BlockedByMe  bool
-	BlockedMe    bool
-	FriendsCount int
+	ID                     uuid.UUID
+	Username               string
+	Description            *string
+	Privacy                ProfilePrivacy
+	IsFriend               bool
+	IsBlocked              bool
+	BlockedByMe            bool
+	BlockedMe              bool
+	FriendsCount           int
+	FriendRequestID        *uuid.UUID
+	FriendRequestDirection *string
 }
