@@ -116,4 +116,17 @@ CREATE INDEX IF NOT EXISTS friendships_second_user_idx
 CREATE INDEX IF NOT EXISTS user_blocks_blocked_user_idx
     ON user_blocks (blocked_id, blocker_id);
 
+WITH initial_admin AS (
+    INSERT INTO users (id, username, email, password_hash, created_at, role)
+    SELECT 'a1c3058a-9f37-4ad3-831a-09d9d829d322'::uuid,
+           'admin', 'admin@example.com',
+           current_setting('app.initial_admin_password_hash', true),
+           now(), 'platform_moderator'
+    WHERE NULLIF(current_setting('app.initial_admin_password_hash', true), '') IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'platform_moderator')
+    RETURNING id
+)
+INSERT INTO profile_privacy (user_id)
+SELECT id FROM initial_admin;
+
 COMMIT;
